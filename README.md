@@ -27,6 +27,7 @@ Commands:
   diff <from-file> <to-file>  Generate a BOM diff
   keygen                      Generates an RSA public/private key pair for BOM signing
   merge                       Merge two or more BOMs
+  normalize                   Normalize component identifiers and report equivalence classes
   sign                        Sign a BOM or file
   validate                    Validate a BOM
   verify                      Verify signatures in a BOM
@@ -213,6 +214,47 @@ Merge two XML formatted BOMs:
 
 Merging two BOMs and piping output to additional tools:  
 `cyclonedx-cli merge --input-files sbom1.xml sbom2.xml --output-format json | grep "something"`
+
+## Normalize Command
+
+```
+normalize
+  Normalize component identifiers (purl, CPE, name/version) and report equivalence classes
+
+Usage:
+  cyclonedx normalize [options]
+
+Options:
+  --input-file <input-file>                      Input BOM filename, will read from stdin if no value provided.
+  --input-format <autodetect|json|protobuf|xml>  Specify input file format.
+  --output-format <json|text>            Specify output format (defaults to text).
+```
+
+The normalize command canonicalizes component identifiers so that the same
+component written with different identifier spellings (for example across two
+SBOMs) maps to a single equivalence class:
+
+- purls are canonicalized (scheme/type lowercased, namespace and name percent
+  decoded and lowercased, empty namespace segments removed, qualifiers sorted
+  by lowercased key with empty values dropped, subpath normalized)
+- CPEs are lowercased; a component carrying both a purl and a CPE is keyed on
+  the purl with the CPE recorded as an alias
+- components without a usable purl or CPE fall back to lowercased
+  group/name@version
+- components whose identifiers can not be normalized are preserved as-is in
+  their own equivalence class
+
+The output contains an identifier mapping table
+(original identifier -> canonical identifier -> equivalence class) and the
+equivalence classes with their members.
+
+### Examples
+
+Reporting equivalence classes for a BOM:  
+`cyclonedx-cli normalize --input-file sbom.json`
+
+Machine readable mapping table:  
+`cyclonedx-cli normalize --input-file sbom.json --output-format json`
 
 ## Sign Command
 

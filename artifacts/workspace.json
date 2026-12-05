@@ -1,0 +1,17 @@
+{
+  "root": "/home/dev/feedback/uid68141",
+  "B": "/home/dev/feedback/uid68141",
+  "sha": "420c454c7d3829c92f22beffc67087409bc8de82",
+  "wslDistro": "Ubuntu-26.04",
+  "source": {
+    "owner": "CycloneDX",
+    "repo": "cyclonedx-cli",
+    "sha": "420c454c7d3829c92f22beffc67087409bc8de82"
+  },
+  "fork": {
+    "owner": "RobertaWilde",
+    "repo": "cyclonedx-cli",
+    "cloneUrl": "https://github.com/RobertaWilde/cyclonedx-cli.git"
+  },
+  "at": "2026-12-05T00:01:40.667Z"
+}
