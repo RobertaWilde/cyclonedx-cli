@@ -15,6 +15,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) OWASP Foundation. All Rights Reserved.
 using System.Collections.Generic;
+using CycloneDX.Cli.Semantic;
 using CycloneDX.Models;
 using CycloneDX.Utils;
 
@@ -23,5 +24,6 @@ namespace CycloneDX.Cli.Models
     internal class DiffResult
     {
         public Dictionary<string,DiffItem<Component>> ComponentVersions { get; set; }
+        public SemanticDiffResult Semantic { get; set; }
     }
 }

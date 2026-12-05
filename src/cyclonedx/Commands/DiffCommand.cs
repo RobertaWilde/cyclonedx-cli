@@ -18,10 +18,12 @@ using System;
 using System.CommandLine;
 using System.CommandLine.Invocation;
 using System.CommandLine.NamingConventionBinder;
+using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 using CycloneDX.Cli.Models;
+using CycloneDX.Cli.Semantic;
 using CycloneDX.Utils;
 
 namespace CycloneDX.Cli.Commands
@@ -37,6 +39,13 @@ namespace CycloneDX.Cli.Commands
             subCommand.Add(new Option<CycloneDXBomFormat>("--to-format", "Specify to file format."));
             subCommand.Add(new Option<CommandOutputFormat>("--output-format", "Specify output format (defaults to text)."));
             subCommand.Add(new Option<bool>("--component-versions", "Report component versions that have been added, removed or modified."));
+            var semanticOption = new Option<bool>("--semantic", "Use semantic matching based on identifier equivalence classes and dependency relationships.");
+            semanticOption.AddAlias("--semantic-matching");
+            semanticOption.AddAlias("--semantic-diff");
+            subCommand.Add(semanticOption);
+            var noiseFilterOption = new Option<bool>("--noise-filter", "Filter noise from semantic results (duplicates, unchanged components and metadata-only changes). This also enables semantic matching.");
+            noiseFilterOption.AddAlias("--filter-noise");
+            subCommand.Add(noiseFilterOption);
             subCommand.Handler = CommandHandler.Create<DiffCommandOptions>(Diff);
             rootCommand.Add(subCommand);
         }
@@ -53,6 +62,11 @@ namespace CycloneDX.Cli.Commands
             if (options.ComponentVersions)
             {
                 result.ComponentVersions = CycloneDXUtils.ComponentVersionDiff(fromBom, toBom);
+            }
+
+            if (options.Semantic || options.NoiseFilter)
+            {
+                result.Semantic = SemanticDiffEngine.Compare(fromBom, toBom, options.NoiseFilter);
             }
 
             if (options.OutputFormat == CommandOutputFormat.json)
@@ -105,9 +119,59 @@ namespace CycloneDX.Cli.Commands
                     
                     Console.WriteLine();
                 }
+
+                if (result.Semantic != null)
+                {
+                    WriteSemanticDiff(result.Semantic);
+                }
             }
 
             return (int)ExitCode.Ok;
+        }
+
+        private static void WriteSemanticDiff(SemanticDiffResult result)
+        {
+            Console.WriteLine("Component equivalence classes:");
+            Console.WriteLine();
+
+            if (result.ComponentEquivalenceClasses.Count == 0)
+            {
+                Console.WriteLine("None");
+                Console.WriteLine();
+                return;
+            }
+
+            Console.WriteLine($"{"Component",-70}  {"Equivalence Class",-17}  {"Diff Type",-18}  {"Noise",-5}  Matched By");
+            Console.WriteLine(new string('-', 160));
+
+            foreach (var row in result.ComponentEquivalenceClasses)
+            {
+                var fromText = row.ComponentsFrom.Count == 0
+                    ? null
+                    : string.Join(" + ", row.ComponentsFrom.Select(c => c.Display));
+                var toText = row.ComponentsTo.Count == 0
+                    ? null
+                    : string.Join(" + ", row.ComponentsTo.Select(c => c.Display));
+                var componentText = fromText != null && toText != null
+                    ? fromText + " -> " + toText
+                    : fromText ?? toText;
+
+                Console.WriteLine($"{componentText,-70}  {row.EquivalenceClass,-17}  {row.DiffType,-18}  {(row.Noise ? "yes" : "no"),-5}  {string.Join(", ", row.MatchedBy)}");
+            }
+
+            var summary = result.Summary;
+            Console.WriteLine();
+            Console.WriteLine($"Summary: {summary.EquivalenceClasses} equivalence classes, "
+                + $"{summary.VersionChanged} version changes, {summary.NamespaceChanged} namespace changes, "
+                + $"{summary.Renamed} renames, {summary.Split} splits, {summary.Merged} merges, "
+                + $"{summary.ManyToMany} many-to-many, {summary.Added} added, {summary.Removed} removed, "
+                + $"{summary.Unchanged} unchanged, {summary.NoiseRows} noise"
+                + (summary.NoiseFiltered > 0 ? $", {summary.NoiseFiltered} filtered" : string.Empty));
+            if (summary.DuplicatesMerged > 0)
+            {
+                Console.WriteLine($"Merged {summary.DuplicatesMerged} duplicate component(s) before comparison.");
+            }
+            Console.WriteLine();
         }
     }
 }

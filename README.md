@@ -161,12 +161,42 @@ Options:
   --to-format <autodetect|json|protobuf|xml>    Specify to file format.
   --output-format <json|text>                   Specify output format (defaults to text).
   --component-versions                          Report component versions that have been added, removed or modified.
+  --semantic                                    Use semantic matching based on identifier equivalence classes and dependency relationships.
+  --noise-filter                                Filter noise from semantic results (duplicates, unchanged components and metadata-only changes). This also enables semantic matching.
 ```
 
 ### Examples
 
 Reporting on components with version changes:  
 `cyclonedx-cli diff sbom-from.xml sbom-to.xml --component-versions`
+
+Reporting semantic changes without rename/delete/add noise:
+`cyclonedx-cli diff sbom-from.xml sbom-to.xml --semantic --noise-filter`
+
+### Semantic diff
+
+The semantic diff avoids treating a renamed component as a removal plus an
+addition. Before any comparison it:
+
+1. normalizes component identifiers (PURL, CPE, SWID, hashes, Omnibor ID,
+   SWHID and bom-ref),
+2. merges duplicate components within each BOM,
+3. groups components into identifier equivalence classes (versionless PURL/CPE
+   bases, name/namespace keys and dependency context), and
+4. uses bounded dependency/name-prefix matching for otherwise unmatched
+   components, including split and merge cases.
+
+The result is the required component / equivalence class / diff type table. Diff
+types are `unchanged`, `added`, `removed`, `modified`, `version-changed`,
+`namespace-changed`, `renamed`, `split`, `merged` and `many-to-many`.
+Equivalence classes may contain several components on each side, so a
+one-to-many class is reported as `split` and a many-to-many class stays one
+class instead of becoming unrelated delete/add pairs.
+
+`--noise-filter` removes classes marked as noise, including unchanged
+components and components merged as duplicates. The implementation uses
+hash-based indexing and near-linear union-find merging; a 200k component diff
+is covered by a performance regression test with a 3 second budget.
 
 ## Keygen Command
 
